@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ignite_zen"
+version = "0.0.1"
+description = "Extensions for PyTorch Ignite"
+readme = "README.md"
+requires-python = ">=3.8"
+license = {text = "MIT"}
+authors = [
+    { name = "Oleg Sedukhin", email = "sedol.mong@mail.ru" }
+]
+
+dependencies = [
+    "torch",
+    "pytorch-ignite",
+    "tensorboard",
+    "tqdm",
+]
+
+# URLs for your project on PyPI and other platforms.
+[project.urls]
+Repository = "https://github.com/sedol1339/ignite_zen"
+
+[tool.setuptools.packages.find]
+include = ["ignite_zen*"]
