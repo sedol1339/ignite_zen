@@ -1,13 +1,12 @@
-import torch
+from omegaconf import DictConfig
+import hydra
 
-import ignite.distributed as idist
+from ignite_zen.once import initialize_with_custom_references
 
 
-def main(local_rank: int):
-    from conf import example
-
+@hydra.main(version_base=None, config_path='conf', config_name='example')
+def main(cfg: DictConfig) -> None:
+    initialize_with_custom_references(cfg)
 
 if __name__ == "__main__":
-    backend = "nccl" if torch.cuda.is_available() else "gloo"
-    with idist.Parallel(backend=backend) as parallel:
-        parallel.run(main)
+    main()

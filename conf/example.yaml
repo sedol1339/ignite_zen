@@ -1,1 +1,138 @@
-TODO
+max_epochs: 100
+checkpoint_interval: 100
+log_interval: 10
+checkpoint_dir: ./checkpoints
+gradient_clip_norm: 1.0
+resume_from: ''
+batch_size: 32
+learning_rate: 0.001
+log_dir: ./logs
+
+tensorboard_logger:
+  _target_: ignite_zen.components.metric_loggers.TensorBoardLogger
+  log_dir: ${log_dir}
+
+train_loader:
+  _target_: ignite_zen.examples.mnist.create_mnist_dataloader
+  batch_size: ${batch_size}
+  train: true
+
+eval_loader:
+  _target_: ignite_zen.examples.mnist.create_mnist_dataloader
+  batch_size: ${batch_size}
+  train: false
+
+model:
+  _target_: ignite.distributed.auto_model
+  model:
+    _target_: ignite_zen.examples.mlp.MLP
+    input_dim: 784
+    num_classes: 10
+
+optimizer:
+  _target_: ignite.distributed.auto_optim
+  optimizer:
+    _target_: torch.optim.Adam
+    params:
+      _target_: ignite_zen.components.utils.call_method
+      object: ${ref:model}
+      method: parameters
+    lr: ${learning_rate}
+
+checkpoint_manager:
+  _target_: ignite_zen.components.checkpoint_manager.CheckpointManager
+  checkpoint_dir: ${checkpoint_dir}
+  model: ${ref:model}
+  optimizer: ${ref:optimizer}
+
+gradient_scheduler:
+  _target_: ignite_zen.components.schedules.LogScaleScheduler
+
+validation_scheduler:
+  _target_: ignite_zen.components.schedules.LogScaleScheduler
+
+train_engine:
+  _target_: ignite.engine.Engine
+  process_function:
+    _target_: ignite_zen.examples.mlp.TrainStep
+    model: ${ref:model}
+    optimizer: ${ref:optimizer}
+    gradient_clip_norm: ${gradient_clip_norm}
+    gradient_monitor:
+      _target_: ignite_zen.components.gradient_monitor.GradientMonitor
+      model: ${ref:model}
+      logger: ${ref:tensorboard_logger}
+      should_run: ${ref:gradient_scheduler}
+
+eval_engine:
+  _target_: ignite.engine.Engine
+  process_function:
+    _target_: ignite_zen.examples.mlp.EvalStep
+    model: ${ref:model}
+
+resumed:
+  _target_: ignite_zen.components.utils.maybe_resume
+  engine: ${ref:train_engine}
+  resume_from: ${resume_from}
+  checkpoint_manager: ${ref:checkpoint_manager}
+
+metrics:
+  accuracy:
+    _target_: ignite_zen.components.metrics.StatefulAccuracy
+
+train_metrics_added:
+  _target_: ignite_zen.components.utils.add_metrics
+  engine: ${ref:train_engine}
+  metrics: ${ref:metrics}
+
+eval_metrics_added:
+  _target_: ignite_zen.components.utils.add_metrics
+  engine: ${ref:eval_engine}
+  metrics: ${ref:metrics}
+
+eval_handler:
+  _target_: ignite_zen.components.utils.add_handler
+  engine: ${ref:train_engine}
+  event:
+    _target_: ignite.engine.Events.ITERATION_COMPLETED
+    event_filter:
+      _target_: ignite_zen.components.schedules.EventFilter
+      should_trigger: ${ref:validation_scheduler}
+  handler_fn:
+    _target_: ignite_zen.components.eval_handler.EvalHandler
+    engine: ${ref:eval_engine}
+    eval_loader: ${ref:eval_loader}
+    logger: ${ref:tensorboard_logger}
+
+checkpoint_handler:
+  _target_: ignite_zen.components.utils.add_handler
+  engine: ${ref:train_engine}
+  event:
+    _target_: ignite.engine.Events.ITERATION_COMPLETED
+    every: ${ref:checkpoint_interval}
+  handler_fn:
+    _target_: ignite_zen.components.checkpoint_manager.get_checkpoint_manager_handler
+    checkpoint_manager: ${ref:checkpoint_manager}
+    engine: ${ref:train_engine}
+
+logging_handler:
+  _target_: ignite_zen.components.utils.add_handler
+  engine: ${ref:train_engine}
+  event:
+    _target_: ignite.engine.Events.ITERATION_COMPLETED
+    every: ${log_interval}
+  handler_fn:
+    _target_: ignite_zen.components.metric_loggers.MetricLogger
+    logger: ${ref:tensorboard_logger}
+    metrics: ${ref:metrics}
+
+pbar_added:
+  _target_: ignite_zen.components.utils.add_progress_bar
+  engine: ${ref:train_engine}
+
+do_run:
+  _target_: ignite_zen.components.utils.call_method
+  object: ${ref:train_engine}
+  method: run
+  data: ${ref:train_loader}
+  max_epochs: ${max_epochs}

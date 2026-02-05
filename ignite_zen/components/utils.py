@@ -1,10 +1,15 @@
 from pathlib import Path
+from typing import Any
 from ignite.contrib.handlers import ProgressBar
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from ignite.metrics import Metric
 from ignite.engine import Engine, Events
 
 from ignite_zen.components.checkpoint_manager import CheckpointManager
+
+
+def call_method(object: Any, method: str, *args: Any, **kwargs: Any) -> Any:
+    return getattr(object, method)(*args, **kwargs)
 
 
 def add_metrics(

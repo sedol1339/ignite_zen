@@ -5,15 +5,15 @@ import torch
 import ignite.distributed as idist
 from ignite.engine import Events, Engine
 
-from ignite_zen.components.checkpoint_manager import CheckpointManager
+from ignite_zen.components.checkpoint_manager import CheckpointManager, get_checkpoint_manager_handler
 from ignite_zen.components.eval_handler import EvalHandler
 from ignite_zen.components.gradient_monitor import GradientMonitor
-from ignite_zen.components.utils import add_handler, add_metrics, add_progress_bar, maybe_resume
+from ignite_zen.components.utils import add_handler, add_metrics, add_progress_bar, maybe_resume, get_parameters
 from ignite_zen.components.metric_loggers import TensorBoardLogger, MetricLogger
 from ignite_zen.components.schedules import EventFilter, LogScaleScheduler
 from ignite_zen.components.metrics import StatefulAccuracy
 
-from ignite_zen.examples.mnist import create_mnist_dataloaders
+from ignite_zen.examples.mnist import create_mnist_dataloader
 from ignite_zen.examples.mlp import MLP, EvalStep, TrainStep
 
 
@@ -34,12 +34,13 @@ tensorboard_logger = TensorBoardLogger(log_dir)
 
 # get dataset, dataloader, model, optimizer
 
-train_loader, val_loader = create_mnist_dataloaders(batch_size=batch_size)
+train_loader = create_mnist_dataloader(batch_size=batch_size, train=True)
+eval_loader = create_mnist_dataloader(batch_size=batch_size, train=False)
 
 model = idist.auto_model(MLP(input_dim=784, num_classes=10))
 
 optimizer = idist.auto_optim(
-    torch.optim.Adam(model.parameters(), lr=learning_rate)
+    torch.optim.Adam(get_parameters(model), lr=learning_rate)
 )
 
 # add checkpoint manager
@@ -98,7 +99,7 @@ add_handler(
     Events.ITERATION_COMPLETED(event_filter=EventFilter(validation_scheduler)),
     EvalHandler(
         engine=eval_engine,
-        eval_loader=val_loader,
+        eval_loader=eval_loader,
         logger=tensorboard_logger,
     ),
 )
@@ -106,7 +107,7 @@ add_handler(
 add_handler(
     train_engine,
     Events.ITERATION_COMPLETED(every=checkpoint_interval),
-    checkpoint_manager.instantiate_handler(train_engine),
+    get_checkpoint_manager_handler(checkpoint_manager, train_engine),
 )
 
 add_handler(

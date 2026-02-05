@@ -18,6 +18,7 @@ dependencies = [
     "pytorch-ignite",
     "tensorboard",
     "tqdm",
+    "hydra-core",
 ]
 
 # URLs for your project on PyPI and other platforms.

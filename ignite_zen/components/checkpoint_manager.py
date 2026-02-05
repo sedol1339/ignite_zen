@@ -15,25 +15,14 @@ class CheckpointManager:
         self,
         checkpoint_dir: str | Path,
         model: nn.Module,
-        optimizer: Optimizer,
+        optimizer: Optimizer | None = None,
         n_saved: int = 3,
     ) -> None:
-        self._to_save = {
-            "model": model,
-            "optimizer": optimizer,
-        }
+        self._to_save: dict[str, Any] = {"model": model}
+        if optimizer:
+            self._to_save["optimizer"] = optimizer
         self.checkpoint_dir = Path(checkpoint_dir)
         self.n_saved = n_saved
-
-    def instantiate_handler(self, engine: Engine) -> Checkpoint:
-        return Checkpoint(
-            # https://github.com/Project-MONAI/MONAI/issues/5#issuecomment-575270419
-            to_save=self._to_save | {'trainer': engine},
-            save_handler=DiskSaver(str(self.checkpoint_dir), create_dir=True),
-            n_saved=self.n_saved,
-            global_step_transform=global_step_from_engine(engine),
-        )
-        # how to save training step here directly from engine?
 
     def load(self, checkpoint_path: str | Path) -> dict[str, Any]:
         """Load from checkpoint."""
@@ -49,3 +38,16 @@ class CheckpointManager:
         Checkpoint.load_objects(to_load=self._to_save, checkpoint=checkpoint)
 
         return checkpoint["trainer"]
+
+
+def get_checkpoint_manager_handler(
+    checkpoint_manager: CheckpointManager,
+    engine: Engine
+) -> Checkpoint:
+    return Checkpoint(
+        # https://github.com/Project-MONAI/MONAI/issues/5#issuecomment-575270419
+        to_save=checkpoint_manager._to_save | {'trainer': engine}, # type: ignore
+        save_handler=DiskSaver(str(checkpoint_manager.checkpoint_dir), create_dir=True),
+        n_saved=checkpoint_manager.n_saved,
+        global_step_transform=global_step_from_engine(engine),
+    )
