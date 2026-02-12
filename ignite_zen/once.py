@@ -5,7 +5,7 @@ from omegaconf.errors import InterpolationResolutionError
 from hydra.utils import instantiate
 
 
-def initialize_with_custom_references(cfg: Any) -> Any:
+def initialize_with_custom_references(cfg: Any, **kwargs: Any) -> Any:
     # author: https://github.com/facebookresearch/hydra/issues/1393#issuecomment-2715657058
     
     # Need to 'allow_objects' to allow arbitrary objects to be stored
@@ -47,7 +47,7 @@ def initialize_with_custom_references(cfg: Any) -> Any:
 
         # Replace with instantiated
         if isinstance(node, DictConfig) or isinstance(node, ListConfig):
-            instantiated_node = instantiate(node, _recursive_=True)
+            instantiated_node = instantiate(node, _recursive_=True, **kwargs)
             parent[base] = instantiated_node
         else:
             # Assume already instantiated
@@ -61,7 +61,7 @@ def initialize_with_custom_references(cfg: Any) -> Any:
     # Hydra hits our custom references our custom resolver should
     # instantiate the original object first and point to it rather
     # than make a new copy
-    cfg = instantiate(cfg, recursive=True)
+    cfg = instantiate(cfg, recursive=True, **kwargs)
 
     # Remove our custom resolver
     OmegaConf.clear_resolver('ref')
